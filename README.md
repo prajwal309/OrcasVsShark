@@ -2,6 +2,12 @@
 
 GridLox Games is home to **Orcas vs Sharks**, an original ocean-themed adaptation of Baghchal, the traditional asymmetric strategy game of Nepal. Four Orcas capture and twenty Sharks surround.
 
+## History
+
+GridLox Games began in early 2021 when Prajwal Niraula teamed up with Kshitij Prasai and Ishwar Khatiwada to develop a physical board game inspired by Baghchal, a traditional Nepali strategy game. Although we developed an initial prototype, the challenges of manufacturing and bringing the game to market at a competitive price ultimately led us to shelve the project.
+
+The current digital version of GridLox Games builds upon that early vision, drawing on many of the ideas and design concepts explored during our original collaboration.
+
 ## Current scope
 
 The home screen opens the play lobby. Use **Play**, **How to Play**, or the **Settings** gear in the header. Choose **Setup** to pick your opponent. To resume a game on the same device, choose **Play** or **Play locally on one device**. The game includes a keyboard-accessible board, both victory conditions, legal move highlights, undo, move history, restart and rematches, board flip, rules, sound, three themes, animation preferences, draw agreement, resignation, and local refresh recovery.

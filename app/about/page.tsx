@@ -14,7 +14,6 @@ export const metadata: Metadata = {
 
 const repository = "https://github.com/prajwal309/OrcasVsShark";
 const developerLinks = [
-  { label: "GitHub repository", href: repository },
   // Add verified LinkedIn and personal website URLs here when available.
 ];
 
@@ -64,6 +63,29 @@ export default function AboutPage() {
 
         <section
           className={styles.section}
+          id="history"
+          aria-labelledby="history-title"
+        >
+          <h2 id="history-title">History</h2>
+          <div className={styles.copy}>
+            <p>
+              GridLox Games began in early 2021 when Prajwal Niraula teamed up
+              with Kshitij Prasai and Ishwar Khatiwada to develop a physical
+              board game inspired by Baghchal, a traditional Nepali strategy
+              game. Although we developed an initial prototype, the challenges
+              of manufacturing and bringing the game to market at a competitive
+              price ultimately led us to shelve the project.
+            </p>
+            <p>
+              The current digital version of GridLox Games builds upon that
+              early vision, drawing on many of the ideas and design concepts
+              explored during our original collaboration.
+            </p>
+          </div>
+        </section>
+
+        <section
+          className={styles.section}
           id="developer"
           aria-labelledby="developer-title"
         >
@@ -77,22 +99,8 @@ export default function AboutPage() {
               entrepreneurship.
             </p>
             <p>
-              He is interested in building applications where computational
-              intelligence supports strategic thinking. GridLox Games gives
-              players an interactive way to try that idea by making decisions on
-              a board, testing them against an opponent, and learning from the
-              result.
+              You can reach him at <a href="mailto:pniraula@mit.edu">pniraula@mit.edu</a>.
             </p>
-            <ul
-              className={styles.links}
-              aria-label="Project and developer links"
-            >
-              {developerLinks.map(({ label, href }) => (
-                <li key={href}>
-                  <a href={href}>{label}</a>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 
@@ -116,6 +124,14 @@ export default function AboutPage() {
                   <p>{description}</p>
                 </li>
               ))}
+            </ul>
+            <ul
+              className={styles.links}
+              aria-label="Project links"
+            >
+              <li>
+                <a href={repository}>GitHub repository</a>
+              </li>
             </ul>
           </div>
         </section>

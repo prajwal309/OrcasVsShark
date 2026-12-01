@@ -412,14 +412,9 @@ test("the footer links to site information and Baghchal support", async ({
 
   const sections = [
     {
-      link: "About",
+      link: "About the Project",
       url: "/about",
       heading: "About GridLox Games",
-    },
-    {
-      link: "The Project",
-      url: "/about#project",
-      heading: "About the Project",
     },
     {
       link: "Contact & Feedback",

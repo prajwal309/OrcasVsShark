@@ -24,11 +24,8 @@ test("the shared footer and its links appear across site pages", async ({
 
     await expect(footer, route).toBeVisible();
     await expect(
-      navigation.getByRole("link", { name: "About", exact: true }),
+      navigation.getByRole("link", { name: "About the Project", exact: true }),
     ).toHaveAttribute("href", "/about");
-    await expect(
-      navigation.getByRole("link", { name: "The Project", exact: true }),
-    ).toHaveAttribute("href", "/about#project");
     await expect(
       navigation.getByRole("link", {
         name: "Support Baghchal",
@@ -57,16 +54,11 @@ test("the shared footer and its links appear across site pages", async ({
 
   await page
     .locator("footer.site-footer")
-    .getByRole("link", { name: "About", exact: true })
+    .getByRole("link", { name: "About the Project", exact: true })
     .click();
   await expect(page).toHaveURL(/\/about$/);
-  await page
-    .locator("footer.site-footer")
-    .getByRole("link", { name: "The Project", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/about#project$/);
   await expect(
-    page.getByRole("heading", { name: "About the Project" }),
+    page.getByRole("heading", { name: "About GridLox Games" }),
   ).toBeVisible();
   await page
     .locator("footer.site-footer")
@@ -77,3 +69,4 @@ test("the shared footer and its links appear across site pages", async ({
     page.getByRole("heading", { name: "Contact & Feedback" }),
   ).toBeVisible();
 });
+

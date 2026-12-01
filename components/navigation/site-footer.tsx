@@ -11,8 +11,7 @@ export function SiteFooter() {
           <p>© {new Date().getUTCFullYear()} GridLox Games</p>
         </div>
         <nav className="site-footer-links" aria-label="Footer">
-          <Link href="/about">About</Link>
-          <Link href="/about#project">The Project</Link>
+          <Link href="/about">About the Project</Link>
           <SupportBaghchalLink className="site-footer-support" />
           <Link href="/about#contact">Contact &amp; Feedback</Link>
         </nav>
