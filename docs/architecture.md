@@ -51,8 +51,13 @@ for the worker's lifetime.
 The evaluation weights, classification thresholds, and mode budgets live in
 `lib/bagchal-zero/config.ts`. Scores favor Orcas/Tigers; accuracy is a heuristic
 based on evaluated move loss, not a statistical measure of playing strength.
-Incomplete searches and searches shallower than two plies are provisional, and
-accuracy is withheld until every move for a side is reliable. Display scores
+Moves from searches shallower than two plies are provisional. A budget-limited
+search can classify a move after at least three completed plies when the best
+move and the played move's classification agree across the last two completed
+iterations; otherwise it remains provisional. This is a stability heuristic,
+not a proof of playing strength. Accuracy is withheld until every move for a
+side is reliable. The engine reports elapsed time, nodes, throughput, table
+hits and completed-iteration scores and lines. Display scores
 use the placement-phase weight of one captured defender as a heuristic unit;
 the bar and graph use a bounded nonlinear scale, not chess centipawns.
 Forced-win scores mean a win proved within the searched tree, not a tablebase

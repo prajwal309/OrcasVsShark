@@ -84,6 +84,11 @@ it("streams completed depths, prioritizes navigation, and resumes unfinished wor
   expect(zero).toBeInTheDocument();
   expect(bar.querySelector("strong")).toHaveClass("analysis-score-hunter");
   expect(
+    screen
+      .getByRole("button", { name: "c3, empty" })
+      .querySelector(".analysis-best-ring"),
+  ).toBeInTheDocument();
+  expect(
     parseFloat(
       bar.querySelector<HTMLElement>(".analysis-eval-hunter")!.style.height,
     ),
@@ -123,6 +128,16 @@ it("streams completed depths, prioritizes navigation, and resumes unfinished wor
   expect(bar.querySelector(".analysis-eval-zero")).toBe(zero);
   expect(bar.querySelector("strong")).toHaveClass("analysis-score-defender");
   expect(
+    screen
+      .getByRole("button", { name: "a1, tiger" })
+      .querySelector(".analysis-best-ring"),
+  ).toBeInTheDocument();
+  expect(
+    screen
+      .getByRole("button", { name: "a2, empty" })
+      .querySelector(".analysis-best-ring"),
+  ).toBeInTheDocument();
+  expect(
     parseFloat(
       bar.querySelector<HTMLElement>(".analysis-eval-hunter")!.style.height,
     ),
@@ -155,10 +170,14 @@ it("streams completed depths, prioritizes navigation, and resumes unfinished wor
   );
   fireEvent.click(screen.getByRole("button", { name: /Go to position 0/ }));
   expect(screen.getByText(/Position 0 \/ 2/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Move 1, \+c3/ }));
+  expect(screen.getByText(/Position 1 \/ 2/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "c3, goat" })).toBeVisible();
   expect(screen.getByRole("button", { name: /Move 1, \+c3/ })).toHaveAttribute(
     "aria-current",
     "step",
   );
+  fireEvent.click(screen.getByRole("button", { name: /Go to position 0/ }));
   fireEvent.click(
     screen.getByRole("button", { name: "Play variation through +c3" }),
   );
@@ -188,6 +207,71 @@ it("rejects a worker response associated with the wrong position", () => {
   expect(screen.getByRole("status")).toHaveTextContent(
     "Analysis worker returned a result for the wrong position.",
   );
+});
+
+it("navigates recorded positions, blunders, and alternative lines without changing history", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("Worker", TestWorker);
+  const moves: Move[] = [
+    { kind: "place", to: "c3" },
+    { kind: "step", from: "a1", to: "a2" },
+  ];
+  const original = structuredClone(moves);
+  const states = reconstructGame(moves, createInitialState());
+  render(
+    <GameAnalysis
+      moves={moves}
+      initialState={states[0]}
+      theme="ocean"
+      onClose={() => {}}
+    />,
+  );
+  act(() => vi.runAllTimers());
+  const worker = TestWorker.instances[0];
+  for (let index = 0; index < 2; index++) {
+    const search: PositionSearch = {
+      candidates: [{ move: moves[index], score: 0, pv: [moves[index]] }],
+      depth: 3,
+      nodes: 100,
+      complete: true,
+      terminalScore: null,
+    };
+    const move = {
+      ...describeMove(states[index], moves[index], index, search),
+      classification: "Blunder" as const,
+      provisional: false,
+    };
+    act(() =>
+      worker.reply({
+        kind: "result",
+        report: { index, mode: "standard", search, move },
+        finished: true,
+      }),
+    );
+  }
+  fireEvent.click(screen.getByRole("button", { name: /Next blunder/ }));
+  expect(screen.getByText("Position 1 / 2")).toBeVisible();
+  expect(screen.getByRole("button", { name: "c3, shark" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Next blunder/ }));
+  expect(screen.getByText("Position 2 / 2")).toBeVisible();
+  expect(screen.getByRole("button", { name: "a2, orca" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "‹ Previous blunder" }));
+  expect(screen.getByText("Position 1 / 2")).toBeVisible();
+  fireEvent.keyDown(window, { key: "ArrowLeft" });
+  expect(screen.getByText("Position 0 / 2")).toBeVisible();
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+  expect(screen.getByText("Position 1 / 2")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Last" }));
+  expect(screen.getByText("Position 2 / 2")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "First" }));
+  expect(screen.getByText("Position 0 / 2")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "b2, empty" }));
+  expect(screen.getByText(/exploring 1 alternative/)).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: /Return to game position/ }),
+  );
+  expect(screen.getByRole("button", { name: "b2, empty" })).toBeVisible();
+  expect(moves).toEqual(original);
 });
 
 it("shows a symmetric zero baseline and navigates graph positions", () => {

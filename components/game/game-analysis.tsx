@@ -65,7 +65,7 @@ export function GameAnalysis({
   const engine = useAnalysis(states, moves);
   const labels = themeLabels(theme);
   const report = engine.results[index];
-  const result = report?.move;
+  const result = index > 0 ? engine.results[index - 1]?.move : null;
   const position = variation.at(-1) ?? states[index];
   const score = variation.length
     ? null
@@ -144,19 +144,19 @@ export function GameAnalysis({
         category === "Best"
           ? move.loss === 0
           : move.classification === category;
-      return match ? [i] : [];
+      return match ? [i + 1] : [];
     });
     const next = matches.find((i) => i > index) ?? matches[0];
     if (next !== undefined) navigate(next);
   }
   function nextBlunder(direction: 1 | -1) {
     for (
-      let i = index + direction;
+      let i = direction > 0 ? index : index - 2;
       i >= 0 && i < moves.length;
       i += direction
     ) {
       if (engine.results[i]?.move?.classification === "Blunder") {
-        navigate(i);
+        navigate(i + 1);
         return;
       }
     }
@@ -231,7 +231,9 @@ export function GameAnalysis({
                   onNode={onNode}
                   theme={theme}
                   motionEnabled={false}
-                  recommendedMove={variation.length ? null : result?.best}
+                  recommendedMove={
+                    variation.length ? null : report?.search.candidates[0]?.move
+                  }
                   mistakeMove={
                     variation.length ||
                     !result ||
@@ -449,9 +451,9 @@ export function GameAnalysis({
                     return (
                       <button
                         key={i}
-                        className={index === i ? "is-current" : ""}
-                        onClick={() => navigate(i)}
-                        aria-current={index === i ? "step" : undefined}
+                        className={index === i + 1 ? "is-current" : ""}
+                        onClick={() => navigate(i + 1)}
+                        aria-current={index === i + 1 ? "step" : undefined}
                         aria-label={`Move ${i + 1}, ${formatMove(move)}, ${mark.label}`}
                       >
                         <span
@@ -482,7 +484,7 @@ export function GameAnalysis({
                 <div className="analysis-move-detail">
                   <div className="analysis-section-heading">
                     <h3>
-                      Move {index + 1} · {formatMove(result.actual)}
+                      Move {index} · {formatMove(result.actual)}
                     </h3>
                     <span className={`mark-${currentMark.className}`}>
                       {currentMark.mark} {currentMark.label}

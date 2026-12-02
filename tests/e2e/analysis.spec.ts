@@ -37,6 +37,17 @@ test("review a completed game without changing it", async ({ page }) => {
   await expect(page.getByText("Position 1 / 1")).toBeVisible();
   await page.getByRole("button", { name: /Go to position 0/ }).click();
   await expect(page.getByText("Position 0 / 1")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^c3, empty/ })).toBeVisible();
+  const recordedMove = page.getByRole("button", { name: /^Move 1, \+c3/ });
+  await recordedMove.click();
+  await expect(page.getByText("Position 1 / 1")).toBeVisible();
+  await expect(recordedMove).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("button", { name: /^c3, shark/ })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("Position 0 / 1")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("Position 1 / 1")).toBeVisible();
+  await page.getByRole("button", { name: "First", exact: true }).click();
   await page.getByRole("button", { name: /^b2,/ }).click();
   await expect(page.getByText(/exploring 1 alternative/)).toBeVisible();
   await page.getByRole("button", { name: "Back to game" }).click();

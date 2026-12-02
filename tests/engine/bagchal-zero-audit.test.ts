@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyzeGame,
   analyzePosition,
   describeMove,
   reconstructGame,
 } from "@/lib/bagchal-zero/analysis";
-import { CLASSIFICATION_THRESHOLDS } from "@/lib/bagchal-zero/config";
+import {
+  CLASSIFICATION_THRESHOLDS,
+  EVALUATION_WEIGHTS,
+} from "@/lib/bagchal-zero/config";
 import {
   evaluationBalance,
   formatEvaluation,
@@ -14,13 +18,14 @@ import {
   positionFeatures,
   WIN_SCORE,
 } from "@/lib/bagchal-zero/evaluate";
-import { searchPosition } from "@/lib/bagchal-zero/search";
+import { searchPosition, type PositionSearch } from "@/lib/bagchal-zero/search";
 import { applyMove } from "@/lib/game/apply-move";
 import { createInitialState } from "@/lib/game/initial-state";
 import { getLegalMoves, isLegalMove } from "@/lib/game/legal-moves";
 import { createPositionKey } from "@/lib/game/position-key";
 import type { GameState, Move } from "@/lib/game/types";
 import victories from "../fixtures/victories.json";
+import { tacticalFixtures } from "../fixtures/analysis-tactics";
 
 const games = (["orcas", "sharks"] as const).map((winner) => ({
   winner,
@@ -29,6 +34,33 @@ const games = (["orcas", "sharks"] as const).map((winner) => ({
 const statesFor = (moves: Move[]) =>
   reconstructGame(moves, createInitialState());
 const limits = { timeMs: 60_000, now: () => 0 };
+
+function reversibleDetour(state: GameState): Move[] | null {
+  for (const first of getLegalMoves(state)) {
+    if (first.kind !== "step") continue;
+    const one = applyMove(state, first);
+    if (one.result) continue;
+    for (const second of getLegalMoves(one)) {
+      if (second.kind !== "step") continue;
+      const two = applyMove(one, second);
+      if (two.result) continue;
+      const backFirst: Move = { kind: "step", from: first.to, to: first.from };
+      if (!isLegalMove(two, backFirst)) continue;
+      const three = applyMove(two, backFirst);
+      if (three.result) continue;
+      const backSecond: Move = {
+        kind: "step",
+        from: second.to,
+        to: second.from,
+      };
+      if (!isLegalMove(three, backSecond)) continue;
+      const four = applyMove(three, backSecond);
+      if (!four.result && createPositionKey(four) === createPositionKey(state))
+        return [first, second, backFirst, backSecond];
+    }
+  }
+  return null;
+}
 
 // Deliberately uses neither pruning nor a transposition table.
 function reference(
@@ -57,17 +89,56 @@ function reference(
 }
 
 describe("BagchalZero audit", () => {
-  it("inspects fixture solutions", () => {
-    for (const [game, indices] of [[games[0], [10, 16, 20, 24, 30, 40, 48, 54, 58, 60]], [games[1], [2, 8, 14, 20, 26, 30, 32, 34, 36, 38, 40]]] as const) {
-      const states = statesFor(game.moves);
-      for (const i of indices) {
-        const state = states[i];
-        const candidates = getLegalMoves(state).map((move) => ({ move, score: reference(applyMove(state, move), 1, 0) }));
-        candidates.sort((a, b) => (state.turn === "orcas" ? b.score - a.score : a.score - b.score));
-        console.log(game.winner, i, JSON.stringify(candidates[0]), candidates.at(-1)?.score, positionFeatures(state));
-      }
-    }
-  }, 30000);
+  it("finds a forced second capture across legal defensive replies", () => {
+    const states = statesFor(games[0].moves);
+    const state = states[35];
+    const first: Move = { kind: "capture", from: "e1", over: "d1", to: "c1" };
+    const afterCapture = applyMove(state, first);
+    for (const reply of getLegalMoves(afterCapture))
+      expect(
+        getLegalMoves(applyMove(afterCapture, reply)).some(
+          (move) => move.kind === "capture",
+        ),
+      ).toBe(true);
+    const search = searchPosition(state, {
+      ...limits,
+      maxDepth: 3,
+      tacticalExtensions: 0,
+    });
+    expect(search.candidates[0].move).toEqual(first);
+    expect(search.candidates[0].score).toBe(reference(state, 3, 0));
+    expect(search.candidates[0].pv[2].kind).toBe("capture");
+  });
+  it.each(tacticalFixtures)(
+    "$game ply $ply: $explanation",
+    ({ game, ply, best }) => {
+      const state = statesFor(victories[game] as Move[])[ply];
+      const expected = reference(applyMove(state, best), 1, 0);
+      const scores = getLegalMoves(state).map((move) =>
+        reference(applyMove(state, move), 1, 0),
+      );
+      expect(expected).toBe(
+        state.turn === "orcas" ? Math.max(...scores) : Math.min(...scores),
+      );
+      const result = searchPosition(state, {
+        ...limits,
+        maxDepth: 2,
+        tacticalExtensions: 0,
+      });
+      expect(
+        result.candidates.find(
+          (candidate) =>
+            JSON.stringify(candidate.move) === JSON.stringify(best),
+        )?.score,
+      ).toBe(expected);
+      expect(result.candidates[0].score).toBe(expected);
+      const direction = state.turn === "orcas" ? 1 : -1;
+      expect(
+        direction *
+          (result.candidates[0].score - result.candidates.at(-1)!.score),
+      ).toBeGreaterThan(0);
+    },
+  );
   it("agrees with exhaustive minimax at each completed depth with and without a transposition table", () => {
     const opening = statesFor(games[0].moves);
     const ending = statesFor(games[1].moves);
@@ -80,7 +151,12 @@ describe("BagchalZero audit", () => {
     let deepest = 0;
     for (const { state, depth } of cases) {
       for (const tableSize of [0, 20_000]) {
-        const search = searchPosition(state, { ...limits, maxDepth: depth, tableSize, tacticalExtensions: 0 });
+        const search = searchPosition(state, {
+          ...limits,
+          maxDepth: depth,
+          tableSize,
+          tacticalExtensions: 0,
+        });
         deepest = Math.max(deepest, search.depth);
         for (const iteration of search.iterations!) {
           expect(iteration.score).toBe(reference(state, iteration.depth, 0));
@@ -92,18 +168,65 @@ describe("BagchalZero audit", () => {
           }
         }
         for (const candidate of search.candidates)
-          expect(candidate.score).toBe(reference(applyMove(state, candidate.move), search.depth - 1, 0));
+          expect(candidate.score).toBe(
+            reference(applyMove(state, candidate.move), search.depth - 1, 0),
+          );
       }
     }
     expect(deepest).toBe(5);
   }, 30000);
 
   it("agrees with exhaustive minimax when tactical extensions are enabled", () => {
-    const state = statesFor(games[0].moves).at(-3)!;
-    const search = searchPosition(state, { ...limits, maxDepth: 2 });
-    for (const candidate of search.candidates)
-      expect(candidate.score).toBe(reference(applyMove(state, candidate.move), search.depth - 1, 2));
+    const orcaStates = statesFor(games[0].moves);
+    const sharkStates = statesFor(games[1].moves);
+    for (const state of [
+      orcaStates[35],
+      orcaStates[39],
+      sharkStates[30],
+      orcaStates.at(-3)!,
+    ]) {
+      for (const tableSize of [0, 20_000]) {
+        const search = searchPosition(state, {
+          ...limits,
+          maxDepth: 3,
+          tableSize,
+        });
+        for (const iteration of search.iterations!)
+          expect(iteration.score).toBe(reference(state, iteration.depth, 2));
+        for (const candidate of search.candidates)
+          expect(candidate.score).toBe(
+            reference(applyMove(state, candidate.move), search.depth - 1, 2),
+          );
+      }
+    }
   }, 30000);
+
+  it("reports actual completed iterations and bounded search statistics", () => {
+    let clock = 0;
+    const streamed: number[] = [];
+    const result = searchPosition(statesFor(games[1].moves)[34], {
+      maxDepth: 5,
+      timeMs: 60_000,
+      maxNodes: 10_000,
+      now: () => clock++,
+      tacticalExtensions: 0,
+      onIteration: (iteration) => streamed.push(iteration.depth),
+    });
+    expect(result.iterations?.map((iteration) => iteration.depth)).toEqual(
+      streamed,
+    );
+    expect(result.depth).toBe(streamed.at(-1));
+    expect(result.depth).toBe(5);
+    expect(result.nodes).toBeLessThanOrEqual(10_000);
+    expect(result.durationMs).toBeGreaterThan(0);
+    expect(result.nodesPerSecond).toBeGreaterThan(0);
+    expect(result.tableHits).toBeLessThanOrEqual(result.tableProbes!);
+    expect(result.iterations!.map((iteration) => iteration.nodes)).toEqual(
+      [...result.iterations!]
+        .map((iteration) => iteration.nodes)
+        .sort((a, b) => a - b),
+    );
+  });
   it.each(games)(
     "replays every $winner-game ply without mutating recorded states",
     ({ moves, winner }) => {
@@ -137,6 +260,7 @@ describe("BagchalZero audit", () => {
         expect(state.phase).toBe(
           placed === 20 ? "shark-movement" : "shark-placement",
         );
+
         expect(
           Object.values(state.board).filter((piece) => piece === "shark"),
         ).toHaveLength(placed - captured);
@@ -151,6 +275,72 @@ describe("BagchalZero audit", () => {
     },
   );
 
+  it.each(games)(
+    "analyzes the complete $winner game without changing its history",
+    ({ moves, winner }) => {
+      const before = structuredClone(moves);
+      const states = statesFor(moves);
+      const reports = analyzeGame(moves, states[0], {
+        ...limits,
+        maxDepth: 2,
+        tacticalExtensions: 0,
+      });
+      expect(reports).toHaveLength(moves.length);
+      for (let i = 0; i < reports.length; i++) {
+        const report = reports[i];
+        expect(report.side).toBe(states[i].turn);
+        expect(report.actual).toEqual(moves[i]);
+        expect(report.loss).not.toBeNull();
+        expect(report.loss).toBeGreaterThanOrEqual(0);
+        expect(report.best && isLegalMove(states[i], report.best)).toBe(true);
+        expect(report.after).toBe(
+          reference(applyMove(states[i], moves[i]), report.depth - 1, 0),
+        );
+      }
+      expect(reports.at(-1)?.after).toBe(
+        winner === "orcas" ? WIN_SCORE : -WIN_SCORE,
+      );
+      expect(
+        new Set(reports.map((report) => report.before)).size,
+      ).toBeGreaterThan(10);
+      expect(moves).toEqual(before);
+    },
+    30000,
+  );
+
+  it("analyzes three complete legal games containing repeated-position detours", () => {
+    const base = games[0];
+    const states = statesFor(base.moves);
+    const variants: Move[][] = [];
+    for (let i = 40; i < base.moves.length && variants.length < 3; i++) {
+      const detour = reversibleDetour(states[i]);
+      if (detour)
+        variants.push([
+          ...base.moves.slice(0, i),
+          ...detour,
+          ...base.moves.slice(i),
+        ]);
+    }
+    expect(variants).toHaveLength(3);
+    for (const moves of variants) {
+      const states = statesFor(moves);
+      expect(states.at(-1)?.result?.winner).toBe("orcas");
+      expect(new Set(states.map(createPositionKey)).size).toBeLessThan(
+        states.length,
+      );
+      const reports = analyzeGame(moves, states[0], {
+        ...limits,
+        maxDepth: 2,
+        tacticalExtensions: 0,
+      });
+      expect(reports).toHaveLength(moves.length);
+      expect(reports.at(-1)?.after).toBe(WIN_SCORE);
+      expect(
+        reports.every((report) => report.loss !== null && report.loss >= 0),
+      ).toBe(true);
+    }
+  }, 30000);
+
   it("uses side-to-move, phase and piece counts in position keys", () => {
     const initial = createInitialState();
     const key = createPositionKey(initial);
@@ -163,6 +353,23 @@ describe("BagchalZero audit", () => {
     expect(
       createPositionKey(applyMove(initial, { kind: "place", to: "c3" })),
     ).not.toBe(key);
+  });
+
+  it("does not reuse cached results across positions or different tactical horizons", () => {
+    const states = statesFor(games[0].moves);
+    const cache = new Map<string, PositionSearch>();
+    const options = { ...limits, maxDepth: 1, cache, tacticalExtensions: 0 };
+    const first = analyzePosition(states[0], games[0].moves[0], 0, options);
+    const second = analyzePosition(states[1], games[0].moves[1], 1, options);
+    expect(cache.size).toBe(2);
+    expect(first.side).not.toBe(second.side);
+    analyzePosition(states[0], games[0].moves[0], 0, options);
+    expect(cache.size).toBe(2);
+    analyzePosition(states[0], games[0].moves[0], 0, {
+      ...options,
+      tacticalExtensions: 1,
+    });
+    expect(cache.size).toBe(3);
   });
 
   it("reports deterministic features, meaningful raw changes and extreme terminal scores", () => {
@@ -190,14 +397,75 @@ describe("BagchalZero audit", () => {
     expect(evaluate(orcaStates.at(-1)!)).toBe(WIN_SCORE);
     expect(evaluate(sharkStates.at(-1)!)).toBe(-WIN_SCORE);
     expect(positionFeatures(sharkStates.at(-1)!).trapped).toBe(4);
-    expect(new Set(orcaStates.map((state) => evaluate(state))).size).toBeGreaterThan(10);
-    expect(new Set(sharkStates.map((state) => evaluate(state))).size).toBeGreaterThan(10);
+    expect(evaluate(orcaStates[1])).toBeGreaterThan(0);
+    expect(evaluate(sharkStates[34])).toBeLessThan(0);
+    const tactical = orcaStates[11];
+    expect(
+      evaluate(
+        applyMove(tactical, {
+          kind: "capture",
+          from: "a2",
+          over: "a3",
+          to: "a4",
+        }),
+      ),
+    ).toBeGreaterThan(evaluate(tactical));
+    expect(
+      new Set(orcaStates.map((state) => evaluate(state))).size,
+    ).toBeGreaterThan(10);
+    expect(
+      new Set(sharkStates.map((state) => evaluate(state))).size,
+    ).toBeGreaterThan(10);
     expect(formatEvaluation(evaluate(initial))).toBe(
       `+${(evaluate(initial) / 300).toFixed(2)}`,
     );
     expect(formatEvaluation(300)).not.toBe(formatEvaluation(330));
     expect(evaluationBalance(330)).toBeGreaterThan(evaluationBalance(300));
     expect(evaluationBalance(-330)).toBeLessThan(evaluationBalance(-300));
+  });
+
+  it("applies every configured static feature with the intended side perspective", () => {
+    const states = [
+      ...statesFor(games[0].moves),
+      ...statesFor(games[1].moves),
+    ].filter((state) => !state.result);
+    const features = [
+      ["captured", 1],
+      ["mobility", 1],
+      ["trapped", -1],
+      ["captureMoves", 1],
+      ["threatened", 1],
+      ["connectivity", -1],
+      ["coverage", -1],
+      ["escape", 1],
+    ] as const;
+    for (const [feature, sign] of features) {
+      const read = (state: GameState) => {
+        const values = positionFeatures(state);
+        return feature === "captured"
+          ? state.sharksCaptured
+          : feature === "captureMoves"
+            ? values.captures
+            : values[feature];
+      };
+      const state = states.find((position) => read(position) > 0)!;
+      expect(state).toBeDefined();
+      const zero: typeof EVALUATION_WEIGHTS.placement = {
+        captured: 0,
+        mobility: 0,
+        trapped: 0,
+        captureMoves: 0,
+        threatened: 0,
+        connectivity: 0,
+        coverage: 0,
+        escape: 0,
+      };
+      const weights = {
+        placement: { ...zero, [feature]: 1 },
+        movement: { ...zero, [feature]: 1 },
+      };
+      expect(evaluate(state, weights)).toBe(sign * read(state));
+    }
   });
 
   it("compares best and played moves at the same horizon for both players", () => {
@@ -209,6 +477,7 @@ describe("BagchalZero audit", () => {
           maxDepth: 2,
           tacticalExtensions: 0,
         });
+
         const best = describeMove(
           state,
           search.candidates[0].move,
@@ -227,6 +496,32 @@ describe("BagchalZero audit", () => {
       }
     }
   });
+
+  it.each([11, 60])(
+    "classifies a confirmed inferior move for the side to play at ply %i",
+    (ply) => {
+      const state = statesFor(games[0].moves)[ply];
+      const search = searchPosition(state, {
+        ...limits,
+        maxDepth: 2,
+        tacticalExtensions: 0,
+      });
+      const best = describeMove(state, search.candidates[0].move, ply, search);
+      const worst = describeMove(
+        state,
+        search.candidates.at(-1)!.move,
+        ply,
+        search,
+      );
+      expect(best.classification).toBe("Good");
+      expect(best.loss).toBe(0);
+      expect(worst.provisional).toBe(false);
+      expect(["Mistake", "Blunder"]).toContain(worst.classification);
+      expect(worst.loss).toBeGreaterThanOrEqual(
+        CLASSIFICATION_THRESHOLDS.mistake,
+      );
+    },
+  );
 
   it("classifies stable completed iterations under a budget, not incomplete iterations or unavoidable losses", () => {
     const state = statesFor(games[0].moves).at(-2)!;
