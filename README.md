@@ -10,7 +10,7 @@ The current digital version of GridLox Games builds upon that early vision, draw
 
 ## Current scope
 
-The home screen opens the play lobby. Use **Play**, **How to Play**, or the **Settings** gear in the header. Choose **Setup** to pick your opponent. To resume a game on the same device, choose **Play** or **Play locally on one device**. The game includes a keyboard-accessible board, both victory conditions, legal move highlights, undo, move history, restart and rematches, board flip, rules, sound, three themes, animation preferences, draw agreement, resignation, and local refresh recovery.
+The home screen opens the play lobby. Use **Play** in the header to find the game modes, or use **How to Play** or the **Settings** gear. To resume a game on the same device, choose **Play locally**. The game includes a keyboard-accessible board, both victory conditions, legal move highlights, undo, move history, restart and rematches, board flip, rules, sound, three themes, animation preferences, draw agreement, resignation, and local refresh recovery.
 
 The site defaults to **Royal Navy & Gold**. Use **Site appearance** in the lobby, Daily Puzzle, or game settings to switch to **Ivory & Navy**. The browser saves your selection separately from the board artwork preset.
 
@@ -18,7 +18,13 @@ Choose **Settings → Board theme → Tigers & Goats** for original Tiger and Go
 
 Moves include piece glides and capture leaps, arrival ripples, capture fades, and brief selection, turn and victory feedback. Animations never delay a move or block controls. Turn them off in **Settings → Animations**; the browser's reduced-motion preference always takes precedence.
 
-A victory card announces the winning side with a short celebration. **Play again** starts a fresh local or computer game with the same computer settings. **View board** collapses the card to inspect the final position. Online games offer **Rematch**, requiring both players to agree before a new round begins.
+A result card announces a win or draw and offers **Analyze Game**, **Play again**, and **View board**. **Play again** starts a fresh local or computer game with the same computer settings. **View board** collapses the card to inspect the final position. Online games offer **Rematch**, requiring both players to agree before a new round begins.
+
+After a game ends, choose **Analyze Game** to review moves locally with
+BagchalZero. Select a search mode, navigate the evaluation graph and move list,
+or explore alternatives without changing the game. Results are estimates;
+incomplete searches are marked provisional. Analysis runs in a browser worker
+and can be canceled at any time.
 
 Choose **Set up a computer game** from the lobby, or **Play against computer** on the local board. Choose your side and difficulty, then select **Start game**. Play either Orcas or Sharks at Easy, Medium or Hard difficulty. Search runs in a Web Worker, and games resume on refresh. Undo takes back your last move and the computer's reply. See [computer play](docs/computer.md).
 

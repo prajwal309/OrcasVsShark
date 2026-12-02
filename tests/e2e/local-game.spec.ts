@@ -103,6 +103,11 @@ for (const side of ["orcas", "sharks"] as const)
       name: side === "orcas" ? "Orcas win!" : "Sharks win!",
     });
     await expect(celebration).toBeVisible();
+    await expect(celebration.getByRole("button")).toHaveText([
+      "Analyze Game",
+      "Play again",
+      "View board",
+    ]);
     await celebration.getByRole("button", { name: "View board" }).click();
     await expect(celebration).toHaveClass(/is-compact/);
     await expect(

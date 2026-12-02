@@ -27,6 +27,7 @@ import { timeControls } from "@/lib/multiplayer/ranking";
 import { AccountLink } from "@/components/navigation/account-navigation";
 import { GameDialog } from "./game-dialog";
 import { GameSettingsPanel } from "./game-settings-panel";
+import { GameAnalysis } from "./game-analysis";
 import {
   defaultGameSettings,
   readGameSettings,
@@ -61,6 +62,7 @@ export default function Game({
 }) {
   const router = useRouter();
   const [localSession, setSession] = useState<Session>(() => fresh());
+  const [analysisMoves, setAnalysisMoves] = useState<Move[] | null>(null);
   const session: Session = online
     ? {
         states: [online.room.state],
@@ -379,6 +381,18 @@ export default function Game({
     else setModal("restart");
   }
 
+  if (analysisMoves) {
+    return (
+      <GameAnalysis
+        moves={analysisMoves}
+        initialState={createInitialState()}
+        theme={settings.theme}
+        motion={settings.motion}
+        onClose={() => setAnalysisMoves(null)}
+      />
+    );
+  }
+
   return (
     <div
       className={`site-shell theme-${settings.theme} ${settings.motion ? "" : "no-motion"}`}
@@ -567,13 +581,14 @@ export default function Game({
                 motionEnabled={ready && settings.motion}
                 finished={!!ending}
               />
-              {ending && ending.winner !== "draw" && (
+              {ending && (
                 <VictoryBanner
                   winner={ending.winner}
                   theme={settings.theme}
                   actionLabel={replayLabel}
                   disabled={replayDisabled}
                   onPlay={requestNewGame}
+                  onAnalyze={() => setAnalysisMoves([...session.moves])}
                   note={
                     online?.room.rematchOffer === online?.room.side && online
                       ? "Rematch offered. Waiting for your opponent."
@@ -733,7 +748,7 @@ export default function Game({
               </div>
             </section>
             <div className="game-actions">
-              {(!ranked || ending) && (!ending || ending.winner === "draw") && (
+              {!ranked && !ending && (
                 <button
                   aria-label={replayLabel}
                   className="primary-button"

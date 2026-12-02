@@ -427,6 +427,7 @@ export function OnlineLobby({
             <section
               className="home-mode-cards"
               aria-label="Choose a game mode"
+              id="play-modes"
             >
               <article className="turn-card home-mode-card">
                 <svg

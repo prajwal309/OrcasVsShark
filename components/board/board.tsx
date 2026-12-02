@@ -22,6 +22,8 @@ export function Board({
   focusNodes = [],
   guideMove,
   interactive = true,
+  recommendedMove,
+  mistakeMove,
 }: {
   state: GameState;
   selected: NodeId | null;
@@ -36,9 +38,12 @@ export function Board({
   focusNodes?: readonly NodeId[];
   guideMove?: Move;
   interactive?: boolean;
+  recommendedMove?: Move | null;
+  mistakeMove?: Move | null;
 }) {
   const refs = useRef<Partial<Record<NodeId, SVGGElement | null>>>({});
   const guideArrowId = useId().replace(/:/g, "");
+  const analysisArrowId = useId().replace(/:/g, "");
   const [frame, setFrame] = useState<{
     position: GameState;
     flipped: boolean;
@@ -141,6 +146,17 @@ export function Board({
         >
           <path d="M0 0 6 3 0 6z" fill="var(--board-accent)" />
         </marker>
+        <marker
+          id={analysisArrowId}
+          markerWidth="8"
+          markerHeight="8"
+          refX="6"
+          refY="3"
+          orient="auto"
+          markerUnits="strokeWidth"
+        >
+          <path d="M0 0 6 3 0 6z" fill="#22c55e" />
+        </marker>
       </defs>
       {theme === "sand" ? (
         <SandBackground />
@@ -193,6 +209,18 @@ export function Board({
             markerEnd={`url(#${guideArrowId})`}
           />
         </g>
+      )}
+      {recommendedMove && recommendedMove.kind !== "place" && (
+        <line
+          x1={point(recommendedMove.from).x}
+          y1={point(recommendedMove.from).y}
+          x2={point(recommendedMove.to).x}
+          y2={point(recommendedMove.to).y}
+          className="analysis-best-arrow"
+          markerEnd={`url(#${analysisArrowId})`}
+          aria-hidden="true"
+          pointerEvents="none"
+        />
       )}
       {captures.map(
         (m) =>
@@ -293,6 +321,15 @@ export function Board({
           legal = moves.some((m) => m.to === node),
           active = selected === node,
           marked = focusNodes.includes(node);
+        const recommended =
+          recommendedMove &&
+          (recommendedMove.to === node ||
+            (recommendedMove.kind !== "place" &&
+              recommendedMove.from === node));
+        const mistake =
+          mistakeMove &&
+          (mistakeMove.to === node ||
+            (mistakeMove.kind !== "place" && mistakeMove.from === node));
         const last =
           highlightLastMove &&
           lastMove &&
@@ -354,6 +391,8 @@ export function Board({
                 className="last-move"
               />
             )}
+            {mistake && <circle r="35" className="analysis-mistake-ring" />}
+            {recommended && <circle r="39" className="analysis-best-ring" />}
             {!piece && <circle r="3.5" className="intersection" />}
             {marked && !active && (
               <circle r="33" className="academy-focus-ring" />

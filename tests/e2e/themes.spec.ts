@@ -10,18 +10,16 @@ async function theme(page: Page, value: string) {
 const node = (page: Page, id: string) =>
   page.getByRole("button", { name: new RegExp(`^${id},`) });
 
-async function openTigersAndGoats(page: Page) {
-  const nav = page.getByRole("navigation", { name: "Main navigation" });
-  const menu = nav.getByRole("button", { name: "More navigation" });
-  if (await menu.isVisible()) await menu.click();
-  await nav.getByRole("link", { name: "Tigers & Goats" }).click();
-}
-
-test("opens Tigers and Goats from home and carries the theme into daily play", async ({
+test("keeps Tigers and Goats available by URL and carries the theme into daily play", async ({
   page,
 }) => {
   await page.goto("/");
-  await openTigersAndGoats(page);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .locator('a[href="/tigers-and-goats"]'),
+  ).toHaveCount(0);
+  await page.goto("/tigers-and-goats");
   await expect(page).toHaveURL("/tigers-and-goats");
   await expect(page).toHaveTitle(/Play Tigers and Goats \(Baghchal\)/);
   await expect(
@@ -50,7 +48,7 @@ test("shows the Sand table artwork and restores it after reloading a themed game
     page.locator(".lobby-board-preview .sand-background"),
   ).toBeVisible();
 
-  await openTigersAndGoats(page);
+  await page.goto("/tigers-and-goats");
   await expect(page.getByRole("button", { name: "a1, tiger" })).toBeVisible();
   await theme(page, "sand");
   await expect(page.locator(".game-board .sand-background")).toBeVisible();

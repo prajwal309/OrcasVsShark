@@ -84,6 +84,18 @@ test("computer opens as Sharks, keeps the human seat on refresh, and resigns the
   await expect(
     page.getByRole("heading", { name: "Sharks win!" }),
   ).toBeVisible();
+  await page
+    .getByRole("region", { name: "Sharks win!" })
+    .getByRole("button", { name: "Analyze Game" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "BagchalZero analysis" }),
+  ).toBeVisible();
+  await expect(page.getByText("Position 0 / 1")).toBeVisible();
+  await page.getByRole("button", { name: "Back to game" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Sharks win!" }),
+  ).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Sharks win!" }),

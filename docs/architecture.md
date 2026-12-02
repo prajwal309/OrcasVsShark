@@ -22,7 +22,7 @@ Board motion is presentation-only CSS applied to artwork in a separate SVG layer
 
 Sound is an original short Web Audio tone generated only after a move when explicitly enabled. No sound file, autoplay, external artwork, tracking, account data, or secret is involved.
 
-`victory-banner.tsx` presents wins, including resignation, as a nonmodal result card over the board. It names the themed winner, runs a finite CSS entrance and spark effect, and exposes the existing restart/rematch action. Board review collapses it into a persistent result strip, preserving keyboard access to replay. The winner is announced only once as a heading; the side panel retains the canonical result reason. Replay resets local play while keeping computer settings, and online replay uses the existing mutual rematch protocol. Draws keep their existing result panel. Reduced-motion settings disable decoration while keeping the result and actions visible.
+`victory-banner.tsx` presents wins, including resignation, and draws as a nonmodal result card over the board. It names the themed result, runs a finite CSS entrance and spark effect, and exposes analysis and the existing restart/rematch action. Board review collapses it into a persistent result strip, preserving keyboard access to replay. The winner is announced only once as a heading; the side panel retains the canonical result reason. Replay resets local play while keeping computer settings, and online replay uses the existing mutual rematch protocol. Reduced-motion settings disable decoration while keeping the result and actions visible.
 
 ## Online rooms and security boundary
 
@@ -37,6 +37,27 @@ The browser polls the room API every two seconds to fetch committed state and up
 Phase 2 computer play uses the existing local session and canonical engine. `lib/ai/search.ts` provides iterative-deepening minimax, alpha-beta pruning, a bounded transposition table and per-difficulty time budgets. `evaluate.ts` scores captures, threatened Sharks, Orca mobility, trapped Orcas, Shark connectivity, junction control and placement tempo. `computer.worker.ts` validates requests and searches outside the main thread; the UI validates the returned move through the canonical engine again before applying it.
 
 `use-computer.ts` creates a worker per computer turn and terminates it on completion, undo, restart, resignation, mode changes or unmount. It ignores stale and duplicate responses. Failure and watchdog expiry leave the human seat unchanged and provide an explicit retry. The CSP permits workers only from the app's own origin. Computer settings are stored together with the local replay; old two-player saves still load. Online sessions never start a computer worker. See [computer behavior and limitations](computer.md).
+
+## BagchalZero review
+
+Completed local and online games can be reviewed in a separate, browser-only
+interface. The review replays the recorded moves using the canonical engine;
+alternative lines never update the live game or its save. A dedicated worker
+performs bounded iterative-deepening search and streams each completed depth.
+The selected position is prioritized, and canceling terminates the worker;
+resuming keeps completed results in the review. The default target is 20 plies,
+subject to per-position time and node budgets. Its bounded position cache lasts
+for the worker's lifetime.
+The evaluation weights, classification thresholds, and mode budgets live in
+`lib/bagchal-zero/config.ts`. Scores favor Orcas/Tigers; accuracy is a heuristic
+based on evaluated move loss, not a statistical measure of playing strength.
+Incomplete searches and searches shallower than two plies are provisional, and
+accuracy is withheld until every move for a side is reliable. Display scores
+use the placement-phase weight of one captured defender as a heuristic unit;
+the bar and graph use a bounded nonlinear scale, not chess centipawns.
+Forced-win scores mean a win proved within the searched tree, not a tablebase
+result. Repeated positions are not automatically draws, matching the rules;
+resignations, timeouts, and agreed draws remain application outcomes.
 
 ## Ranked online play
 

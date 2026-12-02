@@ -68,9 +68,8 @@ export function GameHeader({
               }}
             >
               <Link
-                href="/play"
+                href="/#play-modes"
                 className="header-control header-play"
-                aria-current={pathname === "/play" ? "page" : undefined}
                 aria-label="Play"
                 onClick={() => setMenuOpen(false)}
               >

@@ -236,6 +236,8 @@ test("the landing gear changes the preferences used on the game board", async ({
   );
 
   await header.getByRole("link", { name: "Play", exact: true }).click();
+  await expect(page).toHaveURL("/#play-modes");
+  await page.getByRole("link", { name: "Play locally" }).click();
   await expect(page).toHaveURL("/play");
   await expect(
     page.getByRole("button", { name: "a1, tiger", exact: true }),
@@ -320,8 +322,10 @@ test("the official logo loads at the right size and links home from the header",
   await expect(play).toHaveCSS("outline-style", "solid");
 
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/play");
-  await expect(play).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL("/#play-modes");
+  await expect(
+    page.getByRole("region", { name: "Choose a game mode" }),
+  ).toBeInViewport();
   if (viewportWidth <= 700) {
     await page.setViewportSize({ width: 320, height: 740 });
     const menu = nav.getByRole("button", { name: "More navigation" });
