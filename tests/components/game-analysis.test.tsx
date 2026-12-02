@@ -75,7 +75,7 @@ it("streams completed depths, prioritizes navigation, and resumes unfinished wor
   expect(
     screen.getByRole("meter", { name: "Position evaluation" }),
   ).toHaveAttribute("aria-valuetext", expect.stringContaining("+1.00"));
-  fireEvent.click(screen.getByRole("button", { name: "Next", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next$/ }));
   expect(first.terminate).toHaveBeenCalledOnce();
   const second = TestWorker.instances[1];
   expect(second.postMessage).toHaveBeenCalledWith(
