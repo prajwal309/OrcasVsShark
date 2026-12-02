@@ -9,6 +9,14 @@ import type { AnalysisReport } from "@/lib/bagchal-zero/analysis.worker";
 import { formatMove } from "@/lib/game/notation";
 import type { Move } from "@/lib/game/types";
 
+export function evaluationTone(score: number | null | undefined) {
+  return score == null || score === 0
+    ? "analysis-score-balanced"
+    : score > 0
+      ? "analysis-score-hunter"
+      : "analysis-score-defender";
+}
+
 export function AnalysisGraph({
   scores,
   results,
@@ -33,7 +41,7 @@ export function AnalysisGraph({
       ? scores[i]! - scores[i - 1]!
       : null;
   const text = `${selected === 0 ? "Start" : `${selected}. ${move ? formatMove(move) : ""}`} · ${formatEvaluation(scores[selected])} · change ${formatEvaluation(change(selected))}`;
-  const color = (i: number) => {
+  const color = (i: number, score: number) => {
     const classification = results[i - 1]?.move?.classification;
     return classification === "Blunder"
       ? "var(--analysis-blunder)"
@@ -41,13 +49,34 @@ export function AnalysisGraph({
         ? "var(--analysis-mistake)"
         : classification === "Inaccuracy"
           ? "var(--analysis-inaccuracy)"
-          : "var(--accent)";
+          : score > 0
+            ? "var(--analysis-hunter-ink)"
+            : score < 0
+              ? "var(--analysis-defender-ink)"
+              : "var(--text)";
   };
   return (
     <section className="analysis-chart" aria-label="Evaluation history">
       <div className="analysis-chart-heading">
         <h2>Evaluation history</h2>
-        <span>{text}</span>
+        <div className="analysis-chart-readout">
+          <span>
+            Selected ·{" "}
+            <b className={evaluationTone(scores[index])}>
+              {formatEvaluation(scores[index])}
+            </b>
+          </span>
+          <span
+            className={
+              hover === null
+                ? "analysis-chart-hover-hidden"
+                : evaluationTone(scores[hover])
+            }
+            aria-hidden={hover === null}
+          >
+            {hover === null ? "\u00a0" : text}
+          </span>
+        </div>
       </div>
       <svg
         viewBox="0 0 600 165"
@@ -62,22 +91,20 @@ export function AnalysisGraph({
             <rect x="38" y="75" width="540" height="55" />
           </clipPath>
         </defs>
-        <text x="31" y="25" textAnchor="end">
+        <text x="31" y="25" textAnchor="end" className="analysis-axis-hunter">
           +
         </text>
         <text x="31" y="79" textAnchor="end">
           0
         </text>
-        <text x="31" y="130" textAnchor="end">
+        <text
+          x="31"
+          y="130"
+          textAnchor="end"
+          className="analysis-axis-defender"
+        >
           −
         </text>
-        <line
-          x1="38"
-          y1="75"
-          x2="578"
-          y2="75"
-          className="analysis-chart-zero"
-        />
         {scores.slice(1).map((score, offset) => {
           const previous = scores[offset];
           if (score == null || previous == null) return null;
@@ -99,11 +126,27 @@ export function AnalysisGraph({
                 y1={y(previous)}
                 x2={x(offset + 1)}
                 y2={y(score)}
-                className="analysis-chart-line"
+                className="analysis-chart-line analysis-line-hunter"
+                clipPath={`url(#${id}-positive)`}
+              />
+              <line
+                x1={x(offset)}
+                y1={y(previous)}
+                x2={x(offset + 1)}
+                y2={y(score)}
+                className="analysis-chart-line analysis-line-defender"
+                clipPath={`url(#${id}-negative)`}
               />
             </g>
           );
         })}
+        <line
+          x1="38"
+          y1="75"
+          x2="578"
+          y2="75"
+          className="analysis-chart-zero"
+        />
         <line
           x1={x(index)}
           y1="20"
@@ -136,7 +179,7 @@ export function AnalysisGraph({
                 cx={x(i)}
                 cy={y(score)}
                 r={index === i ? 5 : 3.5}
-                fill={color(i)}
+                fill={color(i, score)}
               />
             </g>
           ),

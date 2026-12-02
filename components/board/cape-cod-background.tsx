@@ -8,16 +8,30 @@ const islands =
 export function CapeCodBackground() {
   const id = useId();
   return (
-    <g aria-hidden="true" pointerEvents="none">
+    <g className="ocean-background" aria-hidden="true" pointerEvents="none">
       <defs>
         <clipPath id={`${id}-frame`}>
           <rect x="18" y="18" width="484" height="484" rx="20" />
         </clipPath>
-        <radialGradient id={`${id}-water`} cx="27%" cy="22%" r="86%">
-          <stop stopColor="#306064" />
-          <stop offset=".58" stopColor="#153d49" />
-          <stop offset="1" stopColor="#0a2332" />
+        <radialGradient id={`${id}-water`} cx="43%" cy="8%" r="100%">
+          <stop stopColor="#277d85" />
+          <stop offset=".38" stopColor="#125462" />
+          <stop offset=".75" stopColor="#0b3347" />
+          <stop offset="1" stopColor="#061b2e" />
         </radialGradient>
+        <radialGradient id={`${id}-surface-light`} cx="50%" cy="0%" r="85%">
+          <stop stopColor="#b6f1dc" stopOpacity=".34" />
+          <stop offset=".34" stopColor="#70d4c6" stopOpacity=".08" />
+          <stop offset="1" stopColor="#042034" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${id}-rays`} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#b2f3dd" stopOpacity=".28" />
+          <stop offset="1" stopColor="#4bc8ce" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`${id}-depth`} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#0a3040" stopOpacity="0" />
+          <stop offset="1" stopColor="#031624" stopOpacity=".48" />
+        </linearGradient>
         <linearGradient id={`${id}-land`} x2="65%" y2="95%">
           <stop stopColor="#72867a" />
           <stop offset="1" stopColor="#335b59" />
@@ -43,6 +57,43 @@ export function CapeCodBackground() {
           width="484"
           height="484"
           fill={`url(#${id}-water)`}
+        />
+        <rect
+          x="18"
+          y="18"
+          width="484"
+          height="484"
+          fill={`url(#${id}-surface-light)`}
+        />
+        <g fill={`url(#${id}-rays)`}>
+          <path d="M66 18h42l84 327-27 4Z" />
+          <path d="M172 18h22l69 294-14 3Z" opacity=".7" />
+          <path d="M284 18h37l-7 315-27 2Z" />
+          <path d="M403 18h25l-80 312-16-5Z" opacity=".7" />
+        </g>
+        <g fill="none" stroke="#90d5d0" strokeWidth="1" opacity=".22">
+          <path d="M20 71c41-13 70-12 104-2s68 8 103-2 77-8 111 2 82 7 164-12" />
+          <path d="M18 82c43-12 75-10 110 0s69 7 102-1 75-7 109 1 92 5 163-11" />
+          <path d="M18 94c41-10 74-8 109 2s71 5 105-2 74-6 108 2 91 4 162-11" />
+        </g>
+        <g fill="#b9eee0" opacity=".35">
+          <circle cx="87" cy="135" r="1.5" />
+          <circle cx="120" cy="213" r="1" />
+          <circle cx="238" cy="112" r="1.3" />
+          <circle cx="316" cy="145" r="1" />
+          <circle cx="410" cy="121" r="1.6" />
+          <circle cx="449" cy="260" r="1" />
+          <circle cx="72" cy="325" r="1.2" />
+          <circle cx="146" cy="393" r="1" />
+          <circle cx="311" cy="382" r="1.5" />
+          <circle cx="405" cy="446" r="1.2" />
+        </g>
+        <rect
+          x="18"
+          y="18"
+          width="484"
+          height="484"
+          fill={`url(#${id}-depth)`}
         />
         <g fill="none" stroke="#9bbfb5" strokeWidth=".8" opacity=".27">
           <path d="M510 134C465 150 459 181 463 224C470 291 431 327 396 350C352 380 340 412 383 435C431 459 487 437 521 455" />

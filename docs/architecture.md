@@ -4,7 +4,7 @@
 
 `lib/presentation/board-themes.ts` maps the canonical engine sides and pieces to display labels. The Tigers & Goats theme uses original woodland SVG scenery and animal medallions, with matching accessible node labels, player names, rules, results and computer setup. The existing `orcas`/`sharks` state identifiers, notation, topology, saved games and online requests remain canonical and theme-independent. Theme selection is a per-device preference, so online opponents may use different themes. Changing a theme neither restarts a game nor cancels a computer search.
 
-The game table includes an original decorative SVG interpretation of Cape Cod, Massachusetts, with islands, water contours, and a nautical compass. It is a stylized illustration rather than a navigational map. A translucent glaze separates the coastline from the canonical board paths. Decoration ignores pointer events and is hidden from assistive technology; both existing surface themes and all node interactions remain available.
+The Deep Ocean game table shows an underwater canyon off Cape Cod, with a nautical compass in the board caption. Its background image sits beneath the SVG board paths, ignores pointer events, and is hidden from assistive technology.
 
 Next.js App Router, React, strict TypeScript, Tailwind CSS with custom-property design tokens, and an interactive SVG board. Vitest and React Testing Library verify the engine and board; Playwright verifies complete local games on desktop and mobile. System fonts avoid font downloads and third-party requests.
 

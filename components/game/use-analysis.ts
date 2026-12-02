@@ -22,6 +22,7 @@ export function useAnalysis(states: GameState[], moves: Move[]) {
   const done = useRef(new Set<number>());
   const chosenMode = useRef<AnalysisMode>("standard");
   const forceIndex = useRef<number | null>(null);
+  const requestId = useRef(0);
 
   function terminate() {
     worker.current?.terminate();
@@ -55,12 +56,21 @@ export function useAnalysis(states: GameState[], moves: Move[]) {
         );
       worker.current = instance;
       current.current = next;
+      const request = ++requestId.current;
       setWorking(next);
       instance.onmessage = (event: MessageEvent<AnalysisResponse>) => {
         if (worker.current !== instance) return;
         const response = event.data;
+        if (response.requestId !== request || current.current !== next) return;
         if (response.kind === "error") {
           fail(response.message);
+          return;
+        }
+        if (
+          response.report.index !== next ||
+          response.report.mode !== chosenMode.current
+        ) {
+          fail("Analysis worker returned a result for the wrong position.");
           return;
         }
         setResults((previous) => {
@@ -89,6 +99,7 @@ export function useAnalysis(states: GameState[], moves: Move[]) {
           fail("Analysis worker returned an invalid response.");
       };
       instance.postMessage({
+        requestId: request,
         state: states[next],
         move: moves[next],
         index: next,

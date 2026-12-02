@@ -29,7 +29,7 @@ import {
 } from "@/lib/bagchal-zero/display";
 import { themeLabels, type BoardTheme } from "@/lib/presentation/board-themes";
 import type { GameState, Move, NodeId, Side } from "@/lib/game/types";
-import { AnalysisGraph } from "./analysis-graph";
+import { AnalysisGraph, evaluationTone } from "./analysis-graph";
 import { useAnalysis } from "./use-analysis";
 
 function moveMark(move: MoveAnalysis | null | undefined) {
@@ -214,10 +214,13 @@ export function GameAnalysis({
                 }
               >
                 <div
-                  className="analysis-eval-gold"
+                  className="analysis-eval-hunter"
                   style={{ height: `${(evaluationBalance(score) + 1) * 50}%` }}
                 />
-                <strong>{formatEvaluation(score)}</strong>
+                <span className="analysis-eval-zero" aria-hidden="true" />
+                <strong className={evaluationTone(score)}>
+                  {formatEvaluation(score)}
+                </strong>
               </div>
               <div className="board-surface analysis-board-surface">
                 <Board
@@ -320,7 +323,9 @@ export function GameAnalysis({
                   <h2>BagchalZero</h2>
                   <p>LOCAL ANALYSIS ENGINE</p>
                 </div>
-                <strong className="analysis-engine-score">
+                <strong
+                  className={`analysis-engine-score ${evaluationTone(score)}`}
+                >
                   {variation.length ? "—" : formatEvaluation(score)}
                 </strong>
               </div>
@@ -328,14 +333,32 @@ export function GameAnalysis({
                 <span>
                   Depth{" "}
                   <b>
-                    {report?.search.depth ?? 0} /{" "}
+                    {variation.length ? "—" : (report?.search.depth ?? 0)} /{" "}
                     {ANALYSIS_MODES[report?.mode ?? engine.mode].maxDepth}
                   </b>
                 </span>
                 <span>
-                  {report?.search.complete ? "Complete" : "Provisional"}
+                  {variation.length
+                    ? "Exploring"
+                    : report?.search.complete
+                      ? "Complete"
+                      : "Provisional"}
                 </span>
               </div>
+              {!variation.length && report?.search.durationMs !== undefined && (
+                <div className="analysis-search-stats">
+                  {report.search.nodes.toLocaleString()} nodes ·{" "}
+                  {(report.search.nodesPerSecond ?? 0).toLocaleString()} nodes/s
+                  · {(report.search.durationMs / 1000).toFixed(2)}s · TT{" "}
+                  {report.search.tableProbes
+                    ? Math.round(
+                        ((report.search.tableHits ?? 0) * 100) /
+                          report.search.tableProbes,
+                      )
+                    : 0}
+                  % hits
+                </div>
+              )}
               <div className="analysis-progress-track">
                 <span style={{ width: `${progress}%` }} />
               </div>
@@ -388,7 +411,9 @@ export function GameAnalysis({
                   {report.search.candidates.slice(0, 3).map((candidate, i) => (
                     <li key={JSON.stringify(candidate.move)}>
                       <span className="analysis-candidate-rank">{i + 1}</span>
-                      <strong>{formatEvaluation(candidate.score)}</strong>
+                      <strong className={evaluationTone(candidate.score)}>
+                        {formatEvaluation(candidate.score)}
+                      </strong>
                       <div className="analysis-pv">
                         {candidate.pv.map((move, n) => (
                           <button
@@ -429,7 +454,16 @@ export function GameAnalysis({
                         aria-current={index === i ? "step" : undefined}
                         aria-label={`Move ${i + 1}, ${formatMove(move)}, ${mark.label}`}
                       >
-                        <span>{i + 1}.</span> {formatMove(move)}{" "}
+                        <span
+                          className={
+                            states[i].turn === "orcas"
+                              ? "analysis-score-hunter"
+                              : "analysis-score-defender"
+                          }
+                        >
+                          {i + 1}.
+                        </span>{" "}
+                        {formatMove(move)}{" "}
                         <b className={`mark-${mark.className}`}>{mark.mark}</b>
                       </button>
                     );
@@ -459,10 +493,16 @@ export function GameAnalysis({
                       Best <b>{result.best ? formatMove(result.best) : "—"}</b>
                     </span>
                     <span>
-                      Before <b>{formatEvaluation(result.before)}</b>
+                      Before{" "}
+                      <b className={evaluationTone(result.before)}>
+                        {formatEvaluation(result.before)}
+                      </b>
                     </span>
                     <span>
-                      After <b>{formatEvaluation(result.after)}</b>
+                      After{" "}
+                      <b className={evaluationTone(result.after)}>
+                        {formatEvaluation(result.after)}
+                      </b>
                     </span>
                     <span>
                       Loss <b>{formatEvaluation(result.loss)}</b>
@@ -492,7 +532,15 @@ export function GameAnalysis({
                   const { reliable, accuracy } = summary(side);
                   return (
                     <div className="analysis-summary-row" key={side}>
-                      <strong>{labels.sides[side]}</strong>
+                      <strong
+                        className={
+                          side === "orcas"
+                            ? "analysis-score-hunter"
+                            : "analysis-score-defender"
+                        }
+                      >
+                        {labels.sides[side]}
+                      </strong>
                       <span>{accuracy}</span>
                       {(
                         ["Best", "Inaccuracy", "Mistake", "Blunder"] as const

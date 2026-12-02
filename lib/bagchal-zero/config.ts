@@ -40,6 +40,7 @@ export const CLASSIFICATION_THRESHOLDS = {
   mistake: 180,
   blunder: 350,
 };
+export const RELIABLE_SEARCH_DEPTH = 3;
 
 export const ANALYSIS_MODES = {
   quick: { maxDepth: 12, timeMs: 250, maxNodes: 10_000 },

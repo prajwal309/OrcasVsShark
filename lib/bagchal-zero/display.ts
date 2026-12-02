@@ -14,5 +14,5 @@ export function formatEvaluation(score: number | null | undefined): string {
 export function evaluationBalance(score: number | null | undefined): number {
   if (score == null) return 0;
   if (Math.abs(score) === WIN_SCORE) return Math.sign(score);
-  return Math.tanh(score / (UNIT * 4));
+  return Math.max(-0.94, Math.min(0.94, Math.tanh(score / (UNIT * 4))));
 }

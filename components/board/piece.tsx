@@ -1,13 +1,15 @@
 import type { Piece as PieceType } from "@/lib/game/types";
 
 export function Piece({ kind }: { kind: PieceType }) {
+  const size = kind === "shark" ? 58 : 50;
+
   return (
     <image
-      href={kind === "orca" ? "/icons/orca.webp" : "/icons/shark.webp"}
-      x="-25"
-      y="-25"
-      width="50"
-      height="50"
+      href={kind === "orca" ? "/icons/orca.webp" : "/icons/shark.png"}
+      x={-size / 2}
+      y={-size / 2}
+      width={size}
+      height={size}
     />
   );
 }

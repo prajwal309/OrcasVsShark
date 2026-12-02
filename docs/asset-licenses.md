@@ -6,7 +6,9 @@ The Cape Cod coastal background in `components/board/cape-cod-background.tsx` is
 
 | Item                                       | Origin                                                                                         | License/status                                         |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Orca and Shark piece art                   | `public/icons/orca.webp`, `public/icons/shark.webp`, supplied by the project owner             | Project license pending owner decision                 |
+| Deep Ocean background                      | `public/backgrounds/deep-ocean-v2.webp`, generated with ImageGen for the project               | Project license pending owner decision                 |
+| Orca piece art                             | `public/icons/orca.webp`, ImageGen edit of the owner-supplied Orca artwork                     | Project license pending owner decision                 |
+| Shark piece art                            | `public/icons/shark.png`, `public/icons/shark.webp`, supplied by the project owner             | Project license pending owner decision                 |
 | Board geometry, surfaces, decorative marks | Original SVG/CSS; traditional topology independently reconstructed                             | Project license pending owner decision                 |
 | Move/capture sounds                        | Original sine-wave synthesis using Web Audio                                                   | Project license pending owner decision                 |
 | Typography                                 | Browser/system Arial, Helvetica, Georgia, Times New Roman fallbacks; no font files distributed | System-provided fonts                                  |

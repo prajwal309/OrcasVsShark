@@ -5,6 +5,7 @@ import { ANALYSIS_MODES, type AnalysisMode } from "./config";
 import { searchPosition, type PositionSearch } from "./search";
 
 export type AnalysisRequest = {
+  requestId: number;
   state: GameState;
   move?: Move;
   index: number;
@@ -18,13 +19,18 @@ export type AnalysisReport = {
   move: MoveAnalysis | null;
 };
 export type AnalysisResponse =
-  | { kind: "result"; report: AnalysisReport; finished: boolean }
-  | { kind: "error"; message: string };
+  | {
+      kind: "result";
+      requestId: number;
+      report: AnalysisReport;
+      finished: boolean;
+    }
+  | { kind: "error"; requestId: number; message: string };
 
 const cache = new Map<string, PositionSearch>();
 self.onmessage = (event: MessageEvent<AnalysisRequest>) => {
   try {
-    const { state, move, index, mode, force } = event.data;
+    const { state, move, index, mode, force, requestId } = event.data;
     const limits = ANALYSIS_MODES[mode];
     if (!limits) throw new Error("Invalid analysis mode.");
     const key = `${createPositionKey(state)}:${mode}`;
@@ -37,6 +43,7 @@ self.onmessage = (event: MessageEvent<AnalysisRequest>) => {
       };
       self.postMessage({
         kind: "result",
+        requestId,
         report: payload,
         finished,
       } satisfies AnalysisResponse);
@@ -56,6 +63,7 @@ self.onmessage = (event: MessageEvent<AnalysisRequest>) => {
   } catch (error) {
     self.postMessage({
       kind: "error",
+      requestId: event.data.requestId,
       message: error instanceof Error ? error.message : "Analysis failed.",
     } satisfies AnalysisResponse);
   }

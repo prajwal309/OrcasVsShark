@@ -1,7 +1,11 @@
 import { applyMove } from "@/lib/game/apply-move";
 import { createPositionKey } from "@/lib/game/position-key";
 import type { GameState, Move, Side } from "@/lib/game/types";
-import { CLASSIFICATION_THRESHOLDS, EVALUATION_WEIGHTS } from "./config";
+import {
+  CLASSIFICATION_THRESHOLDS,
+  EVALUATION_WEIGHTS,
+  RELIABLE_SEARCH_DEPTH,
+} from "./config";
 import { positionFeatures, WIN_SCORE } from "./evaluate";
 import {
   AnalysisCancelled,
@@ -64,7 +68,7 @@ export function analyzePosition(
   options: AnalysisOptions,
 ): MoveAnalysis {
   if (options.cancelled?.()) throw new AnalysisCancelled();
-  const key = `${createPositionKey(state)}:${options.maxDepth}:${options.timeMs}:${options.maxNodes ?? "unlimited"}:${options.tableSize ?? 20000}:${JSON.stringify(options.weights ?? EVALUATION_WEIGHTS)}`;
+  const key = `${createPositionKey(state)}:${options.maxDepth}:${options.timeMs}:${options.maxNodes ?? "unlimited"}:${options.tableSize ?? 20000}:${options.tacticalExtensions ?? 2}:${JSON.stringify(options.weights ?? EVALUATION_WEIGHTS)}`;
   let result = options.cache?.get(key);
   if (!result) {
     result = searchPosition(state, options);
@@ -97,7 +101,27 @@ export function describeMove(
         ? 0
         : Math.max(0, direction * (best.score - played.score))
       : null;
-  const provisional = !result.complete || result.depth < 2 || !played;
+  const previousBest = result.previousCandidates?.[0];
+  const previousPlayed = result.previousCandidates?.find((candidate) =>
+    sameMove(candidate.move, actual),
+  );
+  const previousLoss =
+    previousBest && previousPlayed
+      ? direction * previousBest.score === -WIN_SCORE
+        ? 0
+        : Math.max(0, direction * (previousBest.score - previousPlayed.score))
+      : null;
+  const stable =
+    result.depth >= RELIABLE_SEARCH_DEPTH &&
+    best &&
+    previousBest &&
+    sameMove(best.move, previousBest.move) &&
+    loss !== null &&
+    previousLoss !== null &&
+    classifyMove(loss, false, thresholds) ===
+      classifyMove(previousLoss, false, thresholds);
+  const provisional =
+    !played || result.depth < 2 || (!result.complete && !stable);
   const beforeFeatures = positionFeatures(state);
   const afterFeatures = positionFeatures(next);
   const explanations: string[] = [];

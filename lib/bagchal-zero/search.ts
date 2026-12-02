@@ -12,6 +12,7 @@ export interface SearchOptions {
   timeMs: number;
   maxNodes?: number;
   tableSize?: number;
+  tacticalExtensions?: number;
   weights?: typeof EVALUATION_WEIGHTS;
   now?: () => number;
   cancelled?: () => boolean;
@@ -20,10 +21,24 @@ export interface SearchOptions {
 }
 export interface PositionSearch {
   candidates: Candidate[];
+  previousCandidates?: Candidate[];
   depth: number;
   nodes: number;
   complete: boolean;
   terminalScore: number | null;
+  durationMs?: number;
+  nodesPerSecond?: number;
+  tableProbes?: number;
+  tableHits?: number;
+  iterations?: SearchIteration[];
+}
+export interface SearchIteration {
+  depth: number;
+  nodes: number;
+  durationMs: number;
+  score: number;
+  best: Move;
+  pv: Move[];
 }
 type Entry = {
   key: string;
@@ -76,15 +91,23 @@ export function searchPosition(
     (options.tableSize !== undefined &&
       (!Number.isInteger(options.tableSize) || options.tableSize < 0)) ||
     (options.maxNodes !== undefined &&
-      (!Number.isInteger(options.maxNodes) || options.maxNodes < 1))
+      (!Number.isInteger(options.maxNodes) || options.maxNodes < 1)) ||
+    (options.tacticalExtensions !== undefined &&
+      (!Number.isInteger(options.tacticalExtensions) ||
+        options.tacticalExtensions < 0 ||
+        options.tacticalExtensions > 4))
   )
     throw new Error("Invalid analysis search limits.");
   const now = options.now ?? (() => performance.now());
-  const deadline = now() + options.timeMs;
+  const started = now();
+  const deadline = started + options.timeMs;
   const table = new Map<number, Entry>();
   const limit = options.tableSize ?? 20_000;
   const weights = options.weights ?? EVALUATION_WEIGHTS;
+  const extensionLimit = options.tacticalExtensions ?? 2;
   let nodes = 0;
+  let tableProbes = 0;
+  let tableHits = 0;
   const check = () => {
     if (options.cancelled?.()) throw new AnalysisCancelled();
     if (now() >= deadline) throw TIMEOUT;
@@ -99,6 +122,11 @@ export function searchPosition(
       nodes,
       complete: true,
       terminalScore: state.result ? evaluate(state, weights) : null,
+      durationMs: Math.max(0, now() - started),
+      nodesPerSecond: 0,
+      tableProbes: 0,
+      tableHits: 0,
+      iterations: [],
     };
   const direction = state.turn === "orcas" ? 1 : -1;
   const order = (moves: Move[], preferred?: Move) =>
@@ -138,10 +166,14 @@ export function searchPosition(
       hashKey = hash(position);
     const entry = table.get(hashKey);
     const cached = entry?.key === key ? entry : undefined;
+    if (extensions === extensionLimit && limit > 0) {
+      tableProbes++;
+      if (cached && cached.depth >= depth) tableHits++;
+    }
     const originalAlpha = alpha,
       originalBeta = beta;
     // Extension budget affects the horizon, so only cache the regular search.
-    if (cached && extensions === 2 && cached.depth >= depth) {
+    if (cached && extensions === extensionLimit && cached.depth >= depth) {
       if (cached.bound === "exact")
         return { score: cached.score, pv: cached.pv };
       if (cached.bound === "lower") alpha = Math.max(alpha, cached.score);
@@ -169,7 +201,7 @@ export function searchPosition(
       else beta = Math.min(beta, best);
       if (alpha >= beta) break;
     }
-    if (extensions === 2 && limit > 0) {
+    if (extensions === extensionLimit && limit > 0) {
       if (table.size >= limit && !table.has(hashKey))
         table.delete(table.keys().next().value!);
       table.set(hashKey, {
@@ -190,8 +222,27 @@ export function searchPosition(
 
   // No incomplete iteration is used to compare moves.
   let candidates: Candidate[] = [];
+  let previousCandidates: Candidate[] | undefined;
   let reached = 0;
   let complete = true;
+  const iterations: SearchIteration[] = [];
+  const snapshot = (finished: boolean): PositionSearch => {
+    const durationMs = Math.max(0, now() - started);
+    return {
+      candidates,
+      previousCandidates,
+      depth: reached,
+      nodes,
+      complete: finished,
+      terminalScore: null,
+      durationMs,
+      nodesPerSecond:
+        durationMs > 0 ? Math.round((nodes * 1000) / durationMs) : 0,
+      tableProbes,
+      tableHits,
+      iterations: [...iterations],
+    };
+  };
   for (let depth = 1; depth <= options.maxDepth; depth++) {
     try {
       const iteration: Candidate[] = [];
@@ -202,21 +253,24 @@ export function searchPosition(
           depth - 1,
           -Infinity,
           Infinity,
-          2,
+          extensionLimit,
         );
         iteration.push({ move, score: child.score, pv: [move, ...child.pv] });
       }
       iteration.sort((a, b) => direction * (b.score - a.score));
+      previousCandidates = candidates.length ? candidates : undefined;
       candidates = iteration;
       reached = depth;
-      options.onDepth?.(depth);
-      options.onIteration?.({
-        candidates,
+      iterations.push({
         depth,
         nodes,
-        complete: false,
-        terminalScore: null,
+        durationMs: Math.max(0, now() - started),
+        score: candidates[0].score,
+        best: candidates[0].move,
+        pv: candidates[0].pv,
       });
+      options.onDepth?.(depth);
+      options.onIteration?.(snapshot(false));
       if (Math.abs(candidates[0].score) === WIN_SCORE) break;
     } catch (error) {
       if (error !== TIMEOUT) throw error;
@@ -224,5 +278,5 @@ export function searchPosition(
       break;
     }
   }
-  return { candidates, depth: reached, nodes, complete, terminalScore: null };
+  return snapshot(complete);
 }

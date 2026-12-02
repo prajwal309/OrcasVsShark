@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { COORDINATES, EDGES, NODES } from "@/lib/game/graph";
 import type { GameState, Move, NodeId } from "@/lib/game/types";
 import { ThemedPiece as Piece } from "./themed-piece";
-import { CapeCodBackground } from "./cape-cod-background";
+import { DeepOceanBackground } from "./deep-ocean-background";
 import { ForestBackground } from "./forest-background";
 import { SandBackground } from "./sand-background";
 import { themeLabels, type BoardTheme } from "@/lib/presentation/board-themes";
@@ -165,7 +165,7 @@ export function Board({
           {theme === "tigers-goats" ? (
             <ForestBackground />
           ) : (
-            <CapeCodBackground />
+            <DeepOceanBackground />
           )}
           <rect
             x="18"

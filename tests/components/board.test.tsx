@@ -94,7 +94,9 @@ it("changes animal labels with the theme while preserving positions and node act
   const before = structuredClone(state);
   const onNode = vi.fn();
   const props = { state, selected: null, moves: [], flipped: false, onNode };
-  const { rerender } = render(<Board {...props} theme="tigers-goats" />);
+  const { container, rerender } = render(
+    <Board {...props} theme="tigers-goats" />,
+  );
   expect(screen.getAllByRole("button")).toHaveLength(25);
   expect(screen.getByRole("button", { name: "a1, tiger" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "c3, goat" }));
@@ -103,6 +105,30 @@ it("changes animal labels with the theme while preserving positions and node act
   rerender(<Board {...props} theme="ocean" />);
   expect(screen.getByRole("button", { name: "a1, orca" })).toBeVisible();
   expect(screen.getByRole("button", { name: "c3, shark" })).toBeVisible();
+  expect(
+    container.querySelector('.board-piece image[href="/icons/shark.png"]'),
+  ).toBeInTheDocument();
+});
+it("keeps the deep-ocean scenery decorative and isolated to its theme", () => {
+  const props = {
+    state: createInitialState(),
+    selected: null,
+    moves: [],
+    flipped: false,
+    onNode: vi.fn(),
+  };
+  const { container, rerender } = render(<Board {...props} theme="ocean" />);
+  const ocean = container.querySelector(".ocean-background");
+  expect(ocean).toHaveAttribute("aria-hidden", "true");
+  expect(ocean).toHaveAttribute("pointer-events", "none");
+  expect(ocean?.querySelector("image")).toHaveAttribute(
+    "href",
+    "/backgrounds/deep-ocean-v2.webp",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "c3, empty" }));
+  expect(props.onNode).toHaveBeenCalledWith("c3");
+  rerender(<Board {...props} theme="sand" />);
+  expect(container.querySelector(".ocean-background")).toBeNull();
 });
 it("validates theme preferences and maps board result reasons without changing application reasons", () => {
   expect(isBoardTheme("tigers-goats")).toBe(true);
